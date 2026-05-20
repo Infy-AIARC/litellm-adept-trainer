@@ -1,0 +1,27 @@
+# Web server
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+
+# Job queue
+celery>=5.4.0
+redis>=5.0.0
+
+# Config
+pydantic-settings>=2.2.0
+
+# Postgres
+psycopg2-binary>=2.9.9
+
+# HTTP client (vLLM + LiteLLM API calls)
+httpx>=0.27.0
+
+# ML — training
+# torch pinned: 2.12.0 has a _dynamo.polyfills loader regression that breaks
+# transformers imports. 2.5.x is stable on CUDA 12.1.
+torch==2.5.1
+transformers>=4.56.0,<5
+peft>=0.10.0
+trl>=0.8.6,<0.13
+datasets>=2.19.0
+accelerate>=0.29.0
+bitsandbytes>=0.43.0

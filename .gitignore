@@ -1,0 +1,53 @@
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Trained artifacts — large + reproducible from data
+adapters/
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+checkpoint-*/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+build/
+dist/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Logs / runtime
+*.log
+celerybeat-schedule
+celerybeat.pid
+dump.rdb
+
+# Docker
+.docker/
+# Local compose overrides — host-specific ports, paths, GPU pinning
+docker-compose.override.yml
+docker-compose.override.yaml

@@ -1,0 +1,95 @@
+# NOTE: vLLM is NOT in this compose file — it runs directly on the host to access the GPU:
+#
+#   vllm serve <base-model> \
+#     --enable-lora \
+#     --max-loras 20 \
+#     --max-lora-rank 64 \
+#     --gpu-memory-utilization 0.70 \
+#     --port 8000
+#
+# The trainer-worker writes LoRA adapters to ./adapters/ (host path),
+# and vLLM reads from the same path — they must be on the same filesystem.
+#
+# Local port/GPU/path overrides belong in docker-compose.override.yml
+# (auto-merged by `docker compose` and gitignored).
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: adept-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: adept-postgres
+    environment:
+      POSTGRES_USER: adept
+      POSTGRES_PASSWORD: adept
+      POSTGRES_DB: adept
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adept"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  trainer-api:
+    build: .
+    container_name: adept-trainer-api
+    command: uvicorn src.main:app --host 0.0.0.0 --port 9000 --reload
+    ports:
+      - "9000:9000"
+    env_file: .env
+    environment:
+      DB_URL: postgresql://adept:adept@postgres:5432/adept
+      REDIS_URL: redis://redis:6379/0
+      VLLM_URL: http://host.docker.internal:8000
+      LITELLM_URL: http://host.docker.internal:4000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  trainer-worker:
+    build: .
+    container_name: adept-trainer-worker
+    command: celery -A src.celery_app.celery_app worker --loglevel=info --concurrency=1
+    env_file: .env
+    environment:
+      DB_URL: postgresql://adept:adept@postgres:5432/adept
+      REDIS_URL: redis://redis:6379/0
+      VLLM_URL: http://host.docker.internal:8000
+      LITELLM_URL: http://host.docker.internal:4000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    volumes:
+      # Adapters must be readable by the vLLM process on the host. The bind
+      # mount + matching ADAPTER_DIR makes the lora_path resolve on both sides.
+      - ./adapters:/adapters
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
